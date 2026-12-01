@@ -140,13 +140,17 @@ CODE:
         int pdl_dt           = duckdb_type_to_pdl(dt);
 
         if (pdl_dt >= 0) {
+            size_t elem_size = PDL->howbig(pdl_dt);
+            if (elem_size > 0 && (size_t)total_rows > SIZE_MAX / elem_size) {
+                duckdb_destroy_result(&res);
+                croak("Integer overflow allocating DuckDB column '%s'", col_name);
+            }
             pdl* p = PDL->pdlnew();
             p->datatype = pdl_dt;
             PDL_Indx dims[1] = { (PDL_Indx)total_rows };
             PDL->setdims(p, dims, 1);
             PDL->allocdata(p);
 
-            size_t elem_size = PDL->howbig(pdl_dt);
             char* dst = (char*)p->data;
             idx_t offset = 0;
 
@@ -155,8 +159,26 @@ CODE:
                 idx_t nrows = duckdb_data_chunk_get_size(chunk);
                 if (nrows > 0) {
                     duckdb_vector vec = duckdb_data_chunk_get_vector(chunk, col);
-                    void* src = duckdb_vector_get_data(vec);
-                    memcpy(dst + offset * elem_size, src, (size_t)nrows * elem_size);
+                    const char* src = (const char*)duckdb_vector_get_data(vec);
+                    uint64_t* validity = duckdb_vector_get_validity(vec);
+                    if (validity == NULL) {
+                        memcpy(dst + offset * elem_size, src, (size_t)nrows * elem_size);
+                    } else {
+                        for (idx_t r = 0; r < nrows; ++r) {
+                            char* out_slot = dst + (offset + r) * elem_size;
+                            if (duckdb_validity_row_is_valid(validity, r)) {
+                                memcpy(out_slot, src + r * elem_size, elem_size);
+                            } else if (pdl_dt == PDL_F) {
+                                float nan_f = (float)NAN;
+                                memcpy(out_slot, &nan_f, sizeof(float));
+                            } else if (pdl_dt == PDL_D) {
+                                double nan_d = (double)NAN;
+                                memcpy(out_slot, &nan_d, sizeof(double));
+                            } else {
+                                memset(out_slot, 0, elem_size);
+                            }
+                        }
+                    }
                     offset += nrows;
                 }
                 duckdb_destroy_data_chunk(&chunk);
@@ -173,7 +195,12 @@ CODE:
                 idx_t nrows = duckdb_data_chunk_get_size(chunk);
                 duckdb_vector vec = duckdb_data_chunk_get_vector(chunk, col);
                 duckdb_string_t* strs = (duckdb_string_t*)duckdb_vector_get_data(vec);
+                uint64_t* validity = duckdb_vector_get_validity(vec);
                 for (idx_t r = 0; r < nrows; ++r) {
+                    if (validity != NULL && !duckdb_validity_row_is_valid(validity, r)) {
+                        av_push(av, &PL_sv_undef);
+                        continue;
+                    }
                     if (duckdb_string_is_inlined(strs[r])) {
                         av_push(av, newSVpvn(strs[r].value.inlined.inlined, strs[r].value.inlined.length));
                     } else {
