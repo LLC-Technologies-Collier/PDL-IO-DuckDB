@@ -1,6 +1,6 @@
 FROM debian:sid
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y perl cpanminus pdl pkg-config gcc g++ make  libduckdb-dev\
+RUN apt-get update && apt-get install -y perl cpanminus pdl pkg-config gcc g++ make  libduckdb-dev libcrypt-dev libextutils-cppguess-perl\
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src/PDL-IO-DuckDB
 COPY PDL/PDL-IO-DuckDB/ .

@@ -13,7 +13,7 @@ In-process DuckDB analytical SQL & Parquet I/O for PDL.
 #### Debian / Ubuntu (`apt`)
 ```bash
 sudo apt-get update
-sudo apt-get install -y perl cpanminus pdl pkg-config gcc g++ make libduckdb-dev
+sudo apt-get install -y perl cpanminus pdl pkg-config gcc g++ make libduckdb-dev libcrypt-dev libextutils-cppguess-perl
 ```
 
 #### RHEL / Rocky Linux / Fedora (`dnf`)
