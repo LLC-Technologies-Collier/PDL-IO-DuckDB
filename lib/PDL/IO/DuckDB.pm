@@ -9,7 +9,7 @@ use PDL::Core;
 use PDL::Types;
 use PDL::Slices;
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 
 our @EXPORT_OK = qw(
     duckdb_connect
@@ -18,11 +18,32 @@ our @EXPORT_OK = qw(
 
 XSLoader::load('PDL::IO::DuckDB', $VERSION);
 
+sub PDL::IO::DuckDB::Connection::query_pdl {
+    my ($self, $sql, @rest) = @_;
+    my $cols = $self->_xs_query_pdl($sql, @rest);
+    if (ref($cols) eq 'HASH') {
+        for my $col (keys %$cols) {
+            my $val = $cols->{$col};
+            if (ref($val) && eval { $val->isa('PDL') }) {
+                $val->sethdr({
+                    name   => $col,
+                    format => 'duckdb',
+                    meta   => { sql => $sql },
+                });
+            }
+        }
+    }
+    return $cols;
+}
+
 sub duckdb_connect {
     my ($path) = @_;
     $path = ':memory:' unless defined $path && length $path;
     return PDL::IO::DuckDB::Connection::_xs_open($path);
 }
+
+sub CLONE_SKIP { 1 }
+sub PDL::IO::DuckDB::Connection::CLONE_SKIP { 1 }
 
 1;
 
@@ -81,10 +102,30 @@ Return the linked DuckDB library version string.
 
     $ver = duckdb_version();
 
+=head2 query_pdl
+
+=for ref
+
+Execute a SQL query on a C<PDL::IO::DuckDB::Connection> and return a hashref
+mapping each column name to a 1-D L<PDL> ndarray (for numeric/boolean columns)
+or a Perl arrayref (for string columns).
+
+=for usage
+
+    my $cols = $db->query_pdl('SELECT x, y FROM t');
+
+Each returned L<PDL> ndarray has its C<< ->hdr >> metadata hash populated with:
+
+    {
+        name   => $column_name,
+        format => 'duckdb',
+        meta   => { sql => $sql },
+    }
+
 =head1 TUTORIAL
 
-This tutorial translates DuckDB's flagship SQL analytics quickstart into
-idiomatic Perl and L<PDL>, executing vectorized SQL queries and receiving
+This tutorial translates DuckDB's SQL analytics quickstart into
+Perl and L<PDL>, executing vectorized SQL queries and receiving
 numeric result columns directly as PDL ndarrays.
 
 =head2 1. Connect to an In-Memory Database
