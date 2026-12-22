@@ -68,7 +68,7 @@ jobs:
               export DEBIAN_FRONTEND=noninteractive
               apt-get update
               apt-get install -y --no-install-recommends build-essential pkg-config perl pdl libcrypt-dev libduckdb-dev
-              PDL_USE_SYSTEM_LIBS=1 perl Makefile.PL
+              perl Makefile.PL
               make
               make test
             '
