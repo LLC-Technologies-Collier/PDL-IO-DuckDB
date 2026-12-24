@@ -111,7 +111,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install system Perl & PDL build deps
-        run: sudo apt-get update && sudo apt-get install -y build-essential cpanminus libpdl-perl
+        run: sudo apt-get update && sudo apt-get install -y build-essential cpanminus pdl
       - name: Install native dependency
         uses: PDLPorters/devops/github-actions/install-dep-duckdb@master
       - name: Install Perl configure/build deps
