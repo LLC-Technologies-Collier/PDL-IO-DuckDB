@@ -187,8 +187,8 @@ CODE:
             SV* pdl_sv = newSV(0);
             PDL->SetSV_PDL(pdl_sv, p);
             (void)hv_store(out_hv, col_name, (I32)strlen(col_name), pdl_sv, 0);
-        } else {
-            /* Non-numeric column (e.g. VARCHAR): return Perl arrayref of strings */
+        } else if (dt == DUCKDB_TYPE_VARCHAR || dt == DUCKDB_TYPE_BLOB) {
+            /* VARCHAR / BLOB column: return Perl arrayref of strings/bytes */
             AV* av = newAV();
             for (idx_t ci = 0; ci < nchunks; ++ci) {
                 duckdb_data_chunk chunk = duckdb_result_get_chunk(res, ci);
@@ -201,15 +201,25 @@ CODE:
                         av_push(av, &PL_sv_undef);
                         continue;
                     }
+                    SV* s;
                     if (duckdb_string_is_inlined(strs[r])) {
-                        av_push(av, newSVpvn(strs[r].value.inlined.inlined, strs[r].value.inlined.length));
+                        s = newSVpvn(strs[r].value.inlined.inlined, strs[r].value.inlined.length);
                     } else {
-                        av_push(av, newSVpvn(strs[r].value.pointer.ptr, strs[r].value.pointer.length));
+                        s = newSVpvn(strs[r].value.pointer.ptr, strs[r].value.pointer.length);
                     }
+                    if (dt == DUCKDB_TYPE_VARCHAR) {
+                        SvUTF8_on(s);
+                    }
+                    av_push(av, s);
                 }
                 duckdb_destroy_data_chunk(&chunk);
             }
             (void)hv_store(out_hv, col_name, (I32)strlen(col_name), newRV_noinc((SV*)av), 0);
+        } else {
+            duckdb_destroy_result(&res);
+            SvREFCNT_dec((SV*)out_hv);
+            croak("PDL::IO::DuckDB: unsupported DuckDB column type %d for column '%s' (cast to VARCHAR or numeric in SQL)",
+                  (int)dt, col_name);
         }
     }
 

@@ -1,5 +1,8 @@
 Revision history for PDL-IO-DuckDB
 
+{{$NEXT}}
+    - Security/XS: guard duckdb_string_t* reads to VARCHAR/BLOB only (with SvUTF8_on for VARCHAR) and croak on unsupported column types instead of UB.
+
 0.017  2026-12-24
     - ci(windows): install Alien::DuckDB configure dep before cpanm --installdeps
     - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl
