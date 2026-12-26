@@ -8,5 +8,6 @@ examples/quickstart.pl
 lib/PDL/IO/DuckDB.pm
 lib/PDL/IO/DuckDB.xs
 t/hdr-metadata.t
+t/pdldoc.t
 .perlcriticrc
 xt/01-critic.t

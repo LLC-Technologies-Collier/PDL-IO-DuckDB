@@ -84,13 +84,17 @@ ndarrays.
 
 =for ref
 
-Open a DuckDB database (default C<':memory:'>) and return a
-C<PDL::IO::DuckDB::Connection>.
+Open a DuckDB database and return a connection.
 
 =for usage
 
     $db = duckdb_connect();
     $db = duckdb_connect('analytics.duckdb');
+
+Without a path, or with C<':memory:'>, the database is in memory and is lost
+when the connection closes. Returns a C<PDL::IO::DuckDB::Connection> object;
+see L</METHODS>. The connection closes when the object is destroyed. Dies if
+the database cannot be opened.
 
 =head2 duckdb_version
 
@@ -102,17 +106,44 @@ Return the linked DuckDB library version string.
 
     $ver = duckdb_version();
 
+=head1 METHODS
+
+These are methods of the C<PDL::IO::DuckDB::Connection> objects returned by
+L</duckdb_connect>.
+
+=head2 exec
+
+=for ref
+
+Run a SQL statement and discard its result.
+
+=for usage
+
+    $db->exec('CREATE TABLE t (x DOUBLE)');
+
+Returns nothing. Dies with DuckDB's message if the statement fails.
+
 =head2 query_pdl
 
 =for ref
 
-Execute a SQL query on a C<PDL::IO::DuckDB::Connection> and return a hashref
-mapping each column name to a 1-D L<PDL> ndarray (for numeric/boolean columns)
-or a Perl arrayref (for string columns).
+Run a SQL query and return its columns as ndarrays and arrayrefs.
 
 =for usage
 
     my $cols = $db->query_pdl('SELECT x, y FROM t');
+
+Returns a hashref of columns by name. Numeric and boolean columns are 1-D
+ndarrays. C<VARCHAR> and C<BLOB> columns are arrayrefs. If two columns have the
+same name, only the last one is kept.
+
+A C<NULL> becomes NaN in C<FLOAT> and C<DOUBLE> columns, 0 in integer and
+boolean columns, and C<undef> in arrayrefs. No bad values are set.
+
+Dies if the query fails or if a column has another type, such as C<DECIMAL>,
+C<HUGEINT>, C<DATE>, or C<TIMESTAMP>. Cast these in the SQL. In particular,
+C<SUM> of an integer column is a C<HUGEINT>. Bind parameters are not supported:
+an extra argument is an error.
 
 Each returned L<PDL> ndarray has its C<< ->hdr >> metadata hash populated with:
 
@@ -187,7 +218,10 @@ script.
 
 =head1 TYPES
 
-Supports standard real numeric PDL types (C<byte>, C<short>, C<long>, C<longlong>, C<float>, C<double> as supported by the underlying library). Complex types (C<cfloat>, C<cdouble>) are not supported by this backend.
+Returns C<sbyte>, C<byte>, C<short>, C<ushort>, C<long>, C<ulong>,
+C<longlong>, C<ulonglong>, C<float>, and C<double> ndarrays, matching the SQL
+type of the column. C<BOOLEAN> columns are C<byte>. DuckDB has no complex
+types.
 
 =head1 SEE ALSO
 
